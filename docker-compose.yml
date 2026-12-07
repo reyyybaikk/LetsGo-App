@@ -1,0 +1,17 @@
+services:
+  api:
+    build:
+      context: .
+    env_file:
+      - .env
+    environment:
+      LIBREOFFICE_PATH: /usr/bin/soffice
+      TZ: Asia/Makassar
+    ports:
+      - "${PORT:-5000}:${PORT:-5000}"
+    volumes:
+      - uploads:/app/uploads
+    restart: unless-stopped
+
+volumes:
+  uploads:

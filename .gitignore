@@ -1,0 +1,32 @@
+# Rahasia dan konfigurasi lokal
+.env
+.env.*
+!.env.example
+
+# Berkas unggahan pengguna
+uploads/
+
+# Berkas hasil build
+letsgo-api
+letsgo-api.exe
+*.exe
+*.test
+*.out
+pkg/pdf/out/
+pkg/pdf/Tamplate TUG/Contoh = TUG8 002.pdf
+*.bak
+
+# Berkas bantu diagnostik
+rpc_report.txt
+schema_report.txt
+trigger_report.txt
+stock_probe.txt
+
+# Berkas SQL referensi lama yang tidak dijalankan otomatis
+database_optimization_ready.sql
+
+# Editor
+.vscode/
+.idea/
+*.swp
+.DS_Store

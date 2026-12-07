@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <title>Konfirmasi Penerimaan - LETS GO</title>
+  <style>
+    :root { color-scheme: light; font-family: system-ui, sans-serif; background: #f3f7f8; color: #172a30; }
+    body { margin: 0; padding: 24px 12px; }
+    main { max-width: 620px; margin: 0 auto; padding: 24px; background: #fff; border-radius: 14px; box-shadow: 0 8px 28px #173a4518; }
+    h1 { margin: 0 0 8px; color: #075d70; font-size: 1.45rem; }
+    h2 { margin: 0 0 14px; font-size: 1.05rem; }
+    p { line-height: 1.5; }
+    .muted { color: #53666d; font-size: .92rem; }
+    .step { border-top: 1px solid #dce5e8; margin-top: 20px; padding-top: 18px; }
+    label { display: block; margin: 12px 0 6px; font-weight: 600; }
+    input, select, button { box-sizing: border-box; width: 100%; padding: 12px; border: 1px solid #b9c9ce; border-radius: 8px; font: inherit; }
+    input:focus, select:focus { outline: 2px solid #4bb4c9; border-color: #087891; }
+    button { margin-top: 12px; background: #087891; color: #fff; border: 0; font-weight: 700; cursor: pointer; }
+    button:disabled { opacity: .58; cursor: wait; }
+    .checkbox { display: flex; align-items: flex-start; gap: 10px; font-weight: 400; }
+    .checkbox input { width: auto; margin-top: 5px; }
+    #consentText { white-space: pre-wrap; padding: 12px; background: #f3f7f8; border-radius: 8px; }
+    #message { padding: 12px; border-radius: 8px; background: #edf5f6; }
+    #message.error { color: #8c2525; background: #fff0ef; }
+    [hidden] { display: none !important; }
+  </style>
+  <script src="/recipient/signing.js" defer></script>
+</head>
+<body>
+<main>
+  <h1>Konfirmasi Penerimaan</h1>
+  <p class="muted">Gunakan tautan pribadi ini untuk memeriksa tujuan dokumen dan mengonfirmasi penerimaan. Kode OTP akan dikirim ke nomor yang didaftarkan pengirim.</p>
+  <p id="message" role="status">Memuat informasi dokumen...</p>
+  <section id="documentInfo" hidden>
+    <h2>Informasi dokumen</h2>
+    <p id="documentSummary"></p>
+    <p id="targetSummary"></p>
+  </section>
+
+  <section id="phoneStep" class="step" hidden>
+    <h2>Verifikasi nomor telepon</h2>
+    <label for="phone">Nomor telepon undangan</label>
+    <input id="phone" type="tel" autocomplete="tel" placeholder="+6281234567890" maxlength="20">
+    <p class="muted">Masukkan nomor internasional yang sama dengan yang didaftarkan pengirim.</p>
+    <button id="sendOtp" type="button">Kirim kode OTP</button>
+  </section>
+
+  <section id="otpStep" class="step" hidden>
+    <label for="otp">Kode OTP 6 digit</label>
+    <input id="otp" inputmode="numeric" autocomplete="one-time-code" maxlength="6">
+    <button id="verifyOtp" type="button">Verifikasi OTP</button>
+  </section>
+
+  <section id="profileStep" class="step" hidden>
+    <h2>Data penerima</h2>
+    <label for="profile">Profil penerima</label>
+    <select id="profile"></select>
+    <label for="fullName">Nama lengkap</label>
+    <input id="fullName" autocomplete="name" maxlength="150">
+    <label for="roleTitle">Jabatan</label>
+    <input id="roleTitle" maxlength="150" placeholder="Jabatan penerima">
+    <label for="workplace">Unit kerja sesuai transaksi</label>
+    <select id="workplace"></select>
+    <p id="consentText" class="muted"></p>
+    <label class="checkbox" for="consent">
+      <input id="consent" type="checkbox">
+      <span>Saya telah membaca dan menyetujui penggunaan data di atas untuk pencatatan penerimaan dokumen ini.</span>
+    </label>
+    <button id="confirm" type="button">Konfirmasi penerimaan</button>
+  </section>
+</main>
+</body>
+</html>

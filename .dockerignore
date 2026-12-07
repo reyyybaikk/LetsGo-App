@@ -1,0 +1,20 @@
+# Berkas yang tidak perlu masuk ke image Docker
+.git
+.gitignore
+.env
+.env.*
+uploads
+*.md
+rpc_report.txt
+schema_report.txt
+trigger_report.txt
+stock_probe.txt
+database_optimization_ready.sql
+
+# Berkas build lokal
+letsgo-api
+letsgo-api.exe
+*.exe
+
+# Hasil uji
+coverage.out

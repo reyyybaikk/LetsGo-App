@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex,nofollow">
+  <meta name="theme-color" content="#073b68">
+  <title>Verifikasi Dokumen | LetsGo</title>
+  <style>
+    :root {
+      color-scheme: light;
+      font-family: Inter, "Segoe UI", Arial, sans-serif;
+      color: #172b3a;
+      background: #f1f5f9;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; min-height: 100vh; }
+    header {
+      padding: 18px 20px;
+      color: #fff;
+      background: #073b68;
+      font-size: 15px;
+      font-weight: 700;
+      letter-spacing: .02em;
+    }
+    main { width: min(100% - 28px, 680px); margin: 28px auto; }
+    .card {
+      overflow: hidden;
+      border: 1px solid #dbe4ec;
+      border-radius: 16px;
+      background: #fff;
+      box-shadow: 0 12px 32px rgb(15 39 61 / 8%);
+    }
+    .status { padding: 25px 24px 21px; border-bottom: 1px solid #e6edf2; }
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 8px 12px;
+      border-radius: 999px;
+      font-size: 13px;
+      font-weight: 800;
+    }
+    .valid { color: #14633b; background: #e6f6ed; }
+    .revoked { color: #8a4c00; background: #fff3d8; }
+    .invalid { color: #9c2525; background: #fdeaea; }
+    h1 { margin: 15px 0 5px; font-size: clamp(22px, 5vw, 29px); }
+    .subtle { margin: 0; color: #607181; font-size: 14px; line-height: 1.55; }
+    dl { display: grid; grid-template-columns: minmax(112px,  .34fr) 1fr; gap: 0; margin: 0; padding: 8px 24px; }
+    .row { display: contents; }
+    dt, dd { margin: 0; padding: 13px 0; border-bottom: 1px solid #edf1f4; font-size: 14px; }
+    dt { color: #607181; }
+    dd { min-width: 0; font-weight: 600; overflow-wrap: anywhere; }
+    .signers { padding: 18px 24px 22px; }
+    .signers h2 { margin: 0 0 12px; font-size: 15px; }
+    .signer { padding: 11px 0; border-top: 1px solid #edf1f4; }
+    .signer strong, .signer span { display: block; }
+    .signer span { margin-top: 3px; color: #607181; font-size: 13px; }
+    .signature-check { padding: 18px 24px 4px; }
+    .signature-check h2 { margin: 0 0 12px; font-size: 15px; }
+    .fingerprint { font-family: ui-monospace, SFMono-Regular, Consolas, monospace; font-size: 12px; }
+    footer { padding: 16px 8px; color: #6b7b88; text-align: center; font-size: 12px; line-height: 1.5; }
+    @media (max-width: 420px) {
+      main { margin-top: 16px; }
+      .status { padding: 21px 18px 18px; }
+      dl { grid-template-columns: 1fr; padding: 4px 18px; }
+      dt { padding-bottom: 3px; border-bottom: 0; font-size: 12px; }
+      dd { padding-top: 3px; }
+      .signers { padding-right: 18px; padding-left: 18px; }
+      .signature-check { padding-right: 18px; padding-left: 18px; }
+    }
+  </style>
+</head>
+<body>
+  <header>LET'S GO <span aria-hidden="true">·</span> VERIFIKASI DOKUMEN</header>
+  <main>
+    <section class="card" aria-live="polite">
+      <div class="status">
+        <span class="badge {{.BadgeClass}}">{{.StatusLabel}}</span>
+        <h1>{{.Heading}}</h1>
+        <p class="subtle">{{.Description}}</p>
+      </div>
+      {{if .ShowDetails}}
+      {{if .Signature}}
+      <div class="signature-check">
+        <h2>Identitas tanda tangan</h2>
+        <div class="signer">
+          <strong>{{.Signature.Name}}</strong>
+          <span>{{.Signature.Title}} · {{.Signature.StageLabel}}</span>
+          <span>Dikonfirmasi: {{.SignedAt}}</span>
+        </div>
+      </div>
+      {{end}}
+      <dl>
+        <div class="row"><dt>Nomor dokumen</dt><dd>{{.DocumentNumber}}</dd></div>
+        <div class="row"><dt>Jenis dokumen</dt><dd>{{.DocumentType}}</dd></div>
+        {{if .DocumentKind}}<div class="row"><dt>Dokumen</dt><dd>{{.DocumentKind}}</dd></div>{{end}}
+        <div class="row"><dt>Versi</dt><dd>{{.DocumentVersion}}</dd></div>
+        <div class="row"><dt>Diterbitkan</dt><dd>{{.IssuedAt}}</dd></div>
+        <div class="row"><dt>Fingerprint SHA-256</dt><dd class="fingerprint">{{.Fingerprint}}</dd></div>
+      </dl>
+      {{if .Signers}}
+      <div class="signers">
+        <h2>Penandatangan</h2>
+        {{range .Signers}}
+        <div class="signer"><strong>{{.Name}}</strong><span>{{.Title}}</span></div>
+        {{end}}
+      </div>
+      {{end}}
+      {{end}}
+    </section>
+    <footer>Halaman ini memeriksa status penerbitan dan integritas file PDF resmi yang tersimpan di sistem.</footer>
+  </main>
+</body>
+</html>

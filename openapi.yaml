@@ -1,0 +1,1022 @@
+openapi: 3.1.0
+info:
+  title: LetsGo Logistics API
+  version: 2.0.0-draft
+  description: |
+    Target API contract for the staged LetsGo migration. This is a proposed
+    contract, not yet generated from handlers. Verify implementations and
+    Android DTOs against it before declaring contract parity.
+servers:
+  - url: https://{host}/api
+    variables:
+      host:
+        default: api.example.invalid
+tags:
+  - name: Auth
+  - name: Master
+  - name: Items
+  - name: Inventory
+  - name: Transactions
+  - name: RecipientSigning
+  - name: Opname
+security:
+  - bearerAuth: []
+x-error-contract:
+  shape:
+    success: false
+    message: Safe user-facing message
+    error:
+      code: stable_machine_code
+      message: Safe user-facing message
+    request_id: UUID
+  notes:
+    - Do not expose SQL, stack traces, credentials, bearer tokens or provider payloads.
+    - Existing handlers are not yet consistent with this envelope.
+paths:
+  /auth/login:
+    post:
+      tags: [Auth]
+      security: []
+      summary: Authenticate a user
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [username, password]
+              properties:
+                username: { type: string, minLength: 1 }
+                password: { type: string, minLength: 1, format: password }
+      responses:
+        "200":
+          description: Login succeeded
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [success, token, user]
+                properties:
+                  success: { type: boolean, const: true }
+                  token: { type: string }
+                  must_change_password: { type: boolean }
+                  user: { $ref: "#/components/schemas/User" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "429": { $ref: "#/components/responses/RateLimited" }
+        "500": { $ref: "#/components/responses/Unavailable" }
+        "503": { $ref: "#/components/responses/Unavailable" }
+  /auth/me:
+    get:
+      tags: [Auth]
+      summary: Return the authenticated principal
+      responses:
+        "200": { $ref: "#/components/responses/JsonSuccess" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+  /auth/change-password:
+    post:
+      tags: [Auth]
+      summary: Change the authenticated user's password
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [current_password, new_password]
+              properties:
+                current_password: { type: string, format: password }
+                new_password: { type: string, format: password, minLength: 3 }
+      responses:
+        "200": { $ref: "#/components/responses/JsonSuccess" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "503": { $ref: "#/components/responses/Unavailable" }
+  /auth/provision-warehouse-officers:
+    post:
+      tags: [Auth]
+      summary: Provision eligible warehouse officer accounts
+      description: Administrator only. Temporary credentials are returned once.
+      x-required-roles: [admin]
+      responses:
+        "201": { $ref: "#/components/responses/JsonSuccess" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        "503": { $ref: "#/components/responses/Unavailable" }
+  /auth/reset-pending-warehouse-officer-passwords:
+    post:
+      tags: [Auth]
+      summary: Rotate temporary passwords for pending officer accounts
+      x-required-roles: [admin]
+      responses:
+        "200": { $ref: "#/components/responses/JsonSuccess" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        "503": { $ref: "#/components/responses/Unavailable" }
+  /master/warehouses:
+    get:
+      tags: [Master]
+      summary: List warehouses visible to the authenticated user
+      responses:
+        "200": { $ref: "#/components/responses/JsonSuccess" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+  /master/vendors:
+    get:
+      tags: [Master]
+      summary: List vendors
+      responses:
+        "200": { $ref: "#/components/responses/JsonSuccess" }
+  /master/categories:
+    get:
+      tags: [Master]
+      summary: List item categories
+      responses:
+        "200": { $ref: "#/components/responses/JsonSuccess" }
+  /master/units:
+    get:
+      tags: [Master]
+      summary: List operational units
+      responses:
+        "200": { $ref: "#/components/responses/JsonSuccess" }
+  /master/contracts:
+    get:
+      tags: [Master]
+      summary: List contracts
+      parameters:
+        - in: query
+          name: type
+          schema: { type: string }
+      responses:
+        "200": { $ref: "#/components/responses/JsonSuccess" }
+  /master/officers:
+    get:
+      tags: [Master]
+      summary: List warehouse officers
+      parameters:
+        - in: query
+          name: position
+          schema: { type: string }
+      responses:
+        "200": { $ref: "#/components/responses/JsonSuccess" }
+  /master/functions-works:
+    get:
+      tags: [Master]
+      summary: List available function and work labels
+      responses:
+        "200": { $ref: "#/components/responses/JsonSuccess" }
+  /master/dashboard-summary:
+    get:
+      tags: [Master]
+      summary: Get dashboard summary within server-authorized scope
+      parameters:
+        - $ref: "#/components/parameters/WarehouseId"
+      responses:
+        "200": { $ref: "#/components/responses/JsonSuccess" }
+  /master/monitoring-analytics:
+    get:
+      tags: [Master]
+      summary: Get monitoring analytics within server-authorized scope
+      parameters:
+        - $ref: "#/components/parameters/WarehouseId"
+      responses:
+        "200": { $ref: "#/components/responses/JsonSuccess" }
+  /master/units/create:
+    post:
+      tags: [Master]
+      summary: Create an operational unit
+      x-required-roles: [admin]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [unit_name]
+              properties:
+                unit_name: { type: string, minLength: 1 }
+                warehouse_id: { type: [string, "null"], format: uuid }
+                job_type: { type: [string, "null"] }
+                function_name: { type: [string, "null"] }
+      responses:
+        "201": { $ref: "#/components/responses/JsonSuccess" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+  /master/vendors/create:
+    post:
+      tags: [Master]
+      summary: Create a vendor
+      x-required-roles: [admin]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name]
+              properties:
+                name: { type: string, minLength: 1 }
+                address: { type: [string, "null"] }
+                phone: { type: [string, "null"] }
+                email: { type: [string, "null"], format: email }
+      responses:
+        "201": { $ref: "#/components/responses/JsonSuccess" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+  /items:
+    get:
+      tags: [Items]
+      summary: Search items
+      parameters:
+        - in: query
+          name: q
+          schema: { type: string }
+        - in: query
+          name: category_id
+          schema: { type: integer }
+        - in: query
+          name: limit
+          schema: { type: integer, minimum: 1, maximum: 200, default: 30 }
+      responses:
+        "200": { $ref: "#/components/responses/JsonSuccess" }
+  /items/{code}:
+    get:
+      tags: [Items]
+      summary: Get item details and scoped stock
+      parameters:
+        - in: path
+          name: code
+          required: true
+          schema: { type: string }
+        - $ref: "#/components/parameters/WarehouseId"
+      responses:
+        "200": { $ref: "#/components/responses/JsonSuccess" }
+        "404": { $ref: "#/components/responses/NotFound" }
+  /items/create:
+    post:
+      tags: [Items]
+      summary: Create an item
+      x-required-roles: [admin]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [item_code, name, unit_of_measure]
+              properties:
+                item_code: { type: string }
+                name: { type: string }
+                unit_of_measure: { type: string }
+                category_id: { type: [integer, "null"] }
+                standard_price: { type: number }
+      responses:
+        "201": { $ref: "#/components/responses/JsonSuccess" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+  /inventories:
+    get:
+      tags: [Inventory]
+      summary: List scoped inventory balances
+      parameters:
+        - $ref: "#/components/parameters/WarehouseId"
+        - in: query
+          name: q
+          schema: { type: string }
+        - in: query
+          name: page
+          schema: { type: integer, minimum: 1, default: 1 }
+        - in: query
+          name: limit
+          schema: { type: integer, minimum: 1, maximum: 500, default: 100 }
+      responses:
+        "200": { $ref: "#/components/responses/JsonSuccess" }
+  /inventories/reorder-point:
+    get:
+      tags: [Inventory]
+      summary: List reorder point view
+      description: Formula parity must be verified against the source workbook.
+      parameters:
+        - $ref: "#/components/parameters/WarehouseId"
+        - in: query
+          name: q
+          schema: { type: string }
+        - in: query
+          name: limit
+          schema: { type: integer, minimum: 1, maximum: 500, default: 100 }
+      responses:
+        "200": { $ref: "#/components/responses/JsonSuccess" }
+  /inventories/export-stock-xlsx:
+    get:
+      tags: [Inventory]
+      summary: Export stock report
+      parameters:
+        - $ref: "#/components/parameters/WarehouseId"
+        - in: query
+          name: q
+          schema: { type: string }
+      responses:
+        "200":
+          description: XLSX file
+          content:
+            application/vnd.openxmlformats-officedocument.spreadsheetml.sheet:
+              schema: { type: string, format: binary }
+  /inventories/reorder-point/export-xlsx:
+    get:
+      tags: [Inventory]
+      summary: Export reorder point report
+      parameters:
+        - $ref: "#/components/parameters/WarehouseId"
+        - in: query
+          name: q
+          schema: { type: string }
+      responses:
+        "200":
+          description: XLSX file
+          content:
+            application/vnd.openxmlformats-officedocument.spreadsheetml.sheet:
+              schema: { type: string, format: binary }
+  /transactions:
+    get:
+      tags: [Transactions]
+      summary: List transactions in authorized scope
+      parameters:
+        - in: query
+          name: doc_type
+          schema: { type: string }
+        - in: query
+          name: status
+          schema: { type: string }
+        - $ref: "#/components/parameters/WarehouseId"
+        - in: query
+          name: page
+          schema: { type: integer, minimum: 1, default: 1 }
+        - in: query
+          name: limit
+          schema: { type: integer, minimum: 1, maximum: 200, default: 20 }
+        - in: query
+          name: start_date
+          schema: { type: string, format: date }
+        - in: query
+          name: end_date
+          schema: { type: string, format: date }
+        - in: query
+          name: q
+          schema: { type: string }
+      responses:
+        "200": { $ref: "#/components/responses/JsonSuccess" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+  /transactions/create:
+    post:
+      tags: [Transactions]
+      summary: Create a transaction and its item lines
+      description: |
+        Target writes require an Idempotency-Key. The server derives actor and
+        warehouse permissions from the verified principal; client role/scope
+        fields are not authoritative. Current implementation is not yet
+        contract-validated.
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateTransaction"
+      responses:
+        "201": { $ref: "#/components/responses/JsonSuccess" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        "422": { $ref: "#/components/responses/Unprocessable" }
+  /transactions/export-xlsx:
+    get:
+      tags: [Transactions]
+      summary: Export filtered transactions
+      parameters:
+        - in: query
+          name: doc_type
+          schema: { type: string }
+        - in: query
+          name: status
+          schema: { type: string }
+        - $ref: "#/components/parameters/WarehouseId"
+        - in: query
+          name: start_date
+          schema: { type: string, format: date }
+        - in: query
+          name: end_date
+          schema: { type: string, format: date }
+        - in: query
+          name: q
+          schema: { type: string }
+      responses:
+        "200":
+          description: XLSX file
+          content:
+            application/vnd.openxmlformats-officedocument.spreadsheetml.sheet:
+              schema: { type: string, format: binary }
+  /transactions/approval:
+    post:
+      tags: [Transactions]
+      summary: Approve transaction according to configured workflow
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [transaction_id]
+              properties:
+                transaction_id: { type: string, format: uuid }
+                reason: { type: [string, "null"] }
+      responses:
+        "200": { $ref: "#/components/responses/JsonSuccess" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "409": { $ref: "#/components/responses/Conflict" }
+  /transactions/{id}:
+    get:
+      tags: [Transactions]
+      summary: Get transaction detail in authorized scope
+      parameters:
+        - $ref: "#/components/parameters/TransactionId"
+        - $ref: "#/components/parameters/WarehouseId"
+      responses:
+        "200": { $ref: "#/components/responses/JsonSuccess" }
+        "404": { $ref: "#/components/responses/NotFound" }
+    patch:
+      tags: [Transactions]
+      summary: Update an editable transaction
+      parameters:
+        - $ref: "#/components/parameters/TransactionId"
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, additionalProperties: true }
+      responses:
+        "200": { $ref: "#/components/responses/JsonSuccess" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "409": { $ref: "#/components/responses/Conflict" }
+  /transactions/{id}/qr:
+    get:
+      tags: [Transactions]
+      summary: Get QR payload for an issued document
+      parameters:
+        - $ref: "#/components/parameters/TransactionId"
+        - $ref: "#/components/parameters/WarehouseId"
+      responses:
+        "200": { $ref: "#/components/responses/JsonSuccess" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+  /transactions/{id}/workflow:
+    post:
+      tags: [Transactions]
+      summary: Advance, reject, return for correction or resume workflow
+      parameters:
+        - $ref: "#/components/parameters/TransactionId"
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [action]
+              properties:
+                action: { type: string }
+                reason: { type: [string, "null"] }
+      responses:
+        "200": { $ref: "#/components/responses/JsonSuccess" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "409": { $ref: "#/components/responses/Conflict" }
+  /transactions/{id}/recipient-signing-link:
+    post:
+      tags: [RecipientSigning]
+      summary: Create or reuse a one-time external recipient signing link
+      description: |
+        Available only to an authorized internal signer while the TUG-8/TUG-9
+        v2 workflow is at recipient. Link expires after 24 hours; an active link
+        for the same phone is reused. The phone must use international E.164
+        format. The response URL carries its bearer token in the URL fragment.
+      parameters:
+        - $ref: "#/components/parameters/TransactionId"
+        - $ref: "#/components/parameters/WarehouseId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [phone]
+              properties:
+                phone: { type: string, pattern: '^\+[1-9][0-9]{7,14}$' }
+      responses:
+        "201":
+          description: Link created or existing active link reused.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [success, url, expires_at]
+                properties:
+                  success: { type: boolean, const: true }
+                  url: { type: string, format: uri }
+                  expires_at: { type: string, format: date-time }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        "503": { $ref: "#/components/responses/Unavailable" }
+  /public/recipient-signing/context:
+    post:
+      tags: [RecipientSigning]
+      security: []
+      summary: Read minimal information for an invited recipient
+      parameters:
+        - $ref: "#/components/parameters/RecipientSigningToken"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, additionalProperties: false }
+      responses:
+        "200":
+          description: Transaction destination and approved consent text.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [success, document, target, workplaces, consent_text]
+                properties:
+                  success: { type: boolean, const: true }
+                  document:
+                    type: object
+                    properties:
+                      doc_number: { type: [string, "null"] }
+                      doc_type: { type: string }
+                  target:
+                    type: object
+                    required: [type, id, label]
+                    properties:
+                      type: { type: string, enum: [WAREHOUSE, OPERATIONAL_UNIT] }
+                      id: { type: string, format: uuid }
+                      label: { type: string }
+                  workplaces:
+                    type: array
+                    items:
+                      type: object
+                      required: [type, id, label]
+                      properties:
+                        type: { type: string, enum: [WAREHOUSE_LOCATION, OPERATIONAL_UNIT] }
+                        id: { type: string, format: uuid }
+                        label: { type: string }
+                  consent_text: { type: string }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "410": { $ref: "#/components/responses/Gone" }
+        "503": { $ref: "#/components/responses/Unavailable" }
+  /public/recipient-signing/otp:
+    post:
+      tags: [RecipientSigning]
+      security: []
+      summary: Send a one-time code to the invited phone number
+      parameters:
+        - $ref: "#/components/parameters/RecipientSigningToken"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [phone]
+              properties:
+                phone: { type: string, pattern: '^\+[1-9][0-9]{7,14}$' }
+      responses:
+        "200": { $ref: "#/components/responses/JsonSuccess" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "410": { $ref: "#/components/responses/Gone" }
+        "429": { $ref: "#/components/responses/RateLimited" }
+        "503": { $ref: "#/components/responses/Unavailable" }
+  /public/recipient-signing/verify:
+    post:
+      tags: [RecipientSigning]
+      security: []
+      summary: Verify the invited phone number using its OTP
+      parameters:
+        - $ref: "#/components/parameters/RecipientSigningToken"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [phone, code]
+              properties:
+                phone: { type: string, pattern: '^\+[1-9][0-9]{7,14}$' }
+                code: { type: string, pattern: '^[0-9]{6}$' }
+      responses:
+        "200": { $ref: "#/components/responses/JsonSuccess" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "410": { $ref: "#/components/responses/Gone" }
+        "429": { $ref: "#/components/responses/RateLimited" }
+  /public/recipient-signing/profiles:
+    post:
+      tags: [RecipientSigning]
+      security: []
+      summary: List existing profiles for a verified phone
+      parameters:
+        - $ref: "#/components/parameters/RecipientSigningToken"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [phone, workplace_type, workplace_id]
+              properties:
+                phone: { type: string, pattern: '^\+[1-9][0-9]{7,14}$' }
+                workplace_type: { type: string, enum: [WAREHOUSE_LOCATION, OPERATIONAL_UNIT] }
+                workplace_id: { type: string, format: uuid }
+      responses:
+        "200":
+          description: Profiles are limited to the verified phone number.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [success, profiles]
+                properties:
+                  success: { type: boolean, const: true }
+                  profiles:
+                    type: array
+                    items:
+                      type: object
+                      required: [id, full_name, role_title]
+                      properties:
+                        id: { type: string, format: uuid }
+                        full_name: { type: string }
+                        role_title: { type: string }
+                        recipient_workplace_id: { type: string, format: uuid }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "410": { $ref: "#/components/responses/Gone" }
+  /public/recipient-signing/confirm:
+    post:
+      tags: [RecipientSigning]
+      security: []
+      summary: Record an external recipient confirmation
+      description: |
+        Requires a verified OTP, explicit consent, and an exact match to the
+        transaction's target warehouse or operational unit. Profile creation,
+        signature snapshot, transaction stage advancement, audit event, and
+        single-use token consumption are committed atomically.
+      parameters:
+        - $ref: "#/components/parameters/RecipientSigningToken"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [phone, role_title, workplace_type, workplace_id, consent_accepted]
+              properties:
+                phone: { type: string, pattern: '^\+[1-9][0-9]{7,14}$' }
+                recipient_id: { type: string, format: uuid }
+                full_name: { type: string, maxLength: 150 }
+                role_title: { type: string, minLength: 1, maxLength: 150 }
+                workplace_type: { type: string, enum: [WAREHOUSE_LOCATION, OPERATIONAL_UNIT] }
+                workplace_id: { type: string, format: uuid }
+                consent_accepted: { type: boolean, const: true }
+      responses:
+        "200": { $ref: "#/components/responses/JsonSuccess" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        "410": { $ref: "#/components/responses/Gone" }
+        "503": { $ref: "#/components/responses/Unavailable" }
+  /transactions/{id}/signatures/{stage}:
+    post:
+      tags: [Transactions]
+      summary: Upload a signature image for an authorized stage
+      parameters:
+        - $ref: "#/components/parameters/TransactionId"
+        - in: path
+          name: stage
+          required: true
+          schema: { type: string, enum: [inspector, recipient, verification, approval, warehouse_head] }
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file]
+              properties:
+                file: { type: string, format: binary }
+      responses:
+        "200": { $ref: "#/components/responses/JsonSuccess" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        "413": { $ref: "#/components/responses/TooLarge" }
+        "415": { $ref: "#/components/responses/UnsupportedMedia" }
+  /transactions/{id}/signatures/{stage}/confirm:
+    post:
+      tags: [Transactions]
+      summary: Confirm a workflow signature using the authenticated account
+      parameters:
+        - $ref: "#/components/parameters/TransactionId"
+        - in: path
+          name: stage
+          required: true
+          schema: { type: string, enum: [inspector, recipient, approval, warehouse_head] }
+        - $ref: "#/components/parameters/IdempotencyKey"
+      responses:
+        "200": { $ref: "#/components/responses/JsonSuccess" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "409": { $ref: "#/components/responses/Conflict" }
+  /transactions/{id}/photo:
+    post:
+      tags: [Transactions]
+      summary: Upload an inspection photo
+      parameters:
+        - $ref: "#/components/parameters/TransactionId"
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file]
+              properties:
+                file: { type: string, format: binary }
+      responses:
+        "200": { $ref: "#/components/responses/JsonSuccess" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "413": { $ref: "#/components/responses/TooLarge" }
+        "415": { $ref: "#/components/responses/UnsupportedMedia" }
+  /transactions/{id}/cancel:
+    post:
+      tags: [Transactions]
+      summary: Cancel an eligible transaction
+      description: For posted transactions, target behavior is an audited compensating movement; exact workflow remains a release gate.
+      parameters:
+        - $ref: "#/components/parameters/TransactionId"
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [reason]
+              properties:
+                reason: { type: string, minLength: 1 }
+      responses:
+        "200": { $ref: "#/components/responses/JsonSuccess" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "409": { $ref: "#/components/responses/Conflict" }
+  /opname:
+    get:
+      tags: [Opname]
+      summary: List stock opname events in authorized scope
+      parameters:
+        - $ref: "#/components/parameters/WarehouseId"
+      responses:
+        "200": { $ref: "#/components/responses/JsonSuccess" }
+  /opname/submit:
+    post:
+      tags: [Opname]
+      summary: Submit stock opname counts
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [warehouse_id, items]
+              properties:
+                warehouse_id: { type: string, format: uuid }
+                audit_date: { type: [string, "null"], format: date }
+                auditor_name: { type: string }
+                notes: { type: [string, "null"] }
+                items:
+                  type: array
+                  minItems: 1
+                  items:
+                    type: object
+                    required: [item_id, system_qty, physical_qty]
+                    properties:
+                      item_id: { type: string, format: uuid }
+                      system_qty: { type: number }
+                      physical_qty: { type: number }
+                      notes: { type: [string, "null"] }
+      responses:
+        "201": { $ref: "#/components/responses/JsonSuccess" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "409": { $ref: "#/components/responses/Conflict" }
+  /public/document-verifications/{token}:
+    get:
+      tags: [Transactions]
+      security: []
+      summary: Verify a published document using its bearer token
+      parameters:
+        - in: path
+          name: token
+          required: true
+          schema: { type: string, minLength: 40, maxLength: 64 }
+      responses:
+        "200": { $ref: "#/components/responses/JsonSuccess" }
+        "404": { $ref: "#/components/responses/NotFound" }
+  /upload:
+    post:
+      tags: [Transactions]
+      summary: Upload a private attachment
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file]
+              properties:
+                file: { type: string, format: binary }
+      responses:
+        "201": { $ref: "#/components/responses/JsonSuccess" }
+        "413": { $ref: "#/components/responses/TooLarge" }
+        "415": { $ref: "#/components/responses/UnsupportedMedia" }
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+  parameters:
+    RecipientSigningToken:
+      in: header
+      name: X-Recipient-Token
+      required: true
+      description: 256-bit one-time bearer token from the URL fragment; never put it in a request path or query.
+      schema: { type: string, minLength: 43, maxLength: 43 }
+    WarehouseId:
+      in: query
+      name: warehouse_id
+      required: false
+      description: |
+        Filter only. The server must overwrite/validate this against the
+        authenticated principal; clients cannot grant themselves scope.
+      schema: { type: string, format: uuid }
+    TransactionId:
+      in: path
+      name: id
+      required: true
+      schema: { type: string, format: uuid }
+    IdempotencyKey:
+      in: header
+      name: Idempotency-Key
+      required: true
+      description: Unique per principal and operation. Same key with a different request body returns 409.
+      schema: { type: string, minLength: 16, maxLength: 200 }
+  schemas:
+    User:
+      type: object
+      required: [id, username, role]
+      properties:
+        id: { type: string, format: uuid }
+        username: { type: string }
+        full_name: { type: string }
+        role: { type: string }
+        roles:
+          type: array
+          items: { type: string }
+        warehouse:
+          type: [object, "null"]
+          properties:
+            id: { type: [string, "null"], format: uuid }
+            code: { type: string }
+            name: { type: string }
+    CreateTransaction:
+      type: object
+      required: [doc_type, items]
+      properties:
+        doc_type:
+          type: string
+          enum: [TUG3_4_PENERIMAAN, TUG4_PENERIMAAN, TUG5_PERMINTAAN, TUG8_MUTASI_KELUAR, TUG9_PEMAKAIAN, TUG10_RETURN]
+        transaction_date: { type: [string, "null"], format: date }
+        source_warehouse_id: { type: [string, "null"], format: uuid }
+        target_warehouse_id: { type: [string, "null"], format: uuid }
+        target_unit_id: { type: [string, "null"], format: uuid }
+        vendor_id: { type: [string, "null"], format: uuid }
+        contract_id: { type: [string, "null"], format: uuid }
+        request_reference: { type: [string, "null"] }
+        work_name: { type: [string, "null"] }
+        function_name: { type: [string, "null"] }
+        items:
+          type: array
+          minItems: 1
+          maxItems: 100
+          items:
+            type: object
+            required: [item_id, quantity]
+            properties:
+              item_id: { type: string, format: uuid }
+              quantity: { type: number, exclusiveMinimum: 0 }
+              unit_price: { type: number }
+              condition: { type: string }
+              remarks: { type: [string, "null"] }
+    ApiError:
+      type: object
+      required: [success, message, error, request_id]
+      properties:
+        success: { type: boolean, const: false }
+        message: { type: string }
+        request_id: { type: string, format: uuid }
+        error:
+          type: object
+          required: [code, message]
+          properties:
+            code: { type: string }
+            message: { type: string }
+            fields:
+              type: array
+              items:
+                type: object
+                required: [field, code, message]
+                properties:
+                  field: { type: string }
+                  code: { type: string }
+                  message: { type: string }
+  responses:
+    JsonSuccess:
+      description: Successful JSON response (resource fields depend on endpoint).
+      content:
+        application/json:
+          schema:
+            type: object
+            properties:
+              success: { type: boolean, const: true }
+              message: { type: string }
+              data: {}
+    BadRequest:
+      description: Invalid JSON or request shape.
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/ApiError" }
+    Unauthorized:
+      description: Authentication is missing or invalid.
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/ApiError" }
+    Forbidden:
+      description: The authenticated principal lacks permission or warehouse scope.
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/ApiError" }
+    NotFound:
+      description: Resource not found in authorized scope.
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/ApiError" }
+    Conflict:
+      description: State, idempotency key, numbering or current-balance conflict.
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/ApiError" }
+    Gone:
+      description: Signing link or OTP has expired, been revoked, or already been consumed.
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/ApiError" }
+    Unprocessable:
+      description: Semantically invalid values.
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/ApiError" }
+    RateLimited:
+      description: Too many requests from one client IP during the fixed window.
+      headers:
+        Retry-After:
+          schema: { type: integer }
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/ApiError" }
+    TooLarge:
+      description: Upload exceeds configured size limit.
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/ApiError" }
+    UnsupportedMedia:
+      description: Upload content is not an allowed verified file type.
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/ApiError" }
+    Unavailable:
+      description: Required dependency is temporarily unavailable.
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/ApiError" }
